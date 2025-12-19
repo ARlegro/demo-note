@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Markdown Editor Backend - FastAPI 기반 마크다운 에디터 백엔드 API (데스크탑 및 모바일 지원)
+**Note-Taking** - Markdown 기반 노트 작성 앱 백엔드 API
+
+- 데스크탑 + 모바일 환경 지원
+- Obsidian·Notion 스타일 UX 제공
+- 핵심 목표: 노트 구조화, 빠른 검색, 공유, 멀티 디바이스 동기화, 파일 첨부, PDF Export
 
 ## Package Management
 
@@ -38,6 +42,37 @@ Server runs at: http://localhost:8000
 - API docs (Swagger): http://localhost:8000/docs
 - API docs (ReDoc): http://localhost:8000/redoc
 
+## Test-Driven Development (TDD)
+
+**⚠️ CRITICAL: 이 프로젝트는 반드시 Test-Driven Development로 개발합니다.**
+
+### TDD 필수 규칙 (위반 금지)
+
+❌ **금지사항:**
+- 테스트 없이 구현 코드를 먼저 작성하면 안 됩니다
+- 테스트 실패를 확인하지 않고 구현하면 안 됩니다
+- 구현 중에 테스트를 수정하면 안 됩니다
+
+✅ **필수 순서:**
+1. 🟥 RED: 테스트를 먼저 작성 (구현은 없음)
+2. 🟥 RED: 테스트를 실행하여 실패 확인
+3. 🟢 GREEN: 테스트를 통과시키는 최소한의 구현
+4. 🟢 GREEN: 테스트를 실행하여 통과 확인
+5. 🟦 REFACTORING: 코드 개선 (테스트는 여전히 통과)
+6. 🟢 GREEN: 테스트를 재실행하며 여전히 통과 확인
+
+### 기능 구현 시 절차
+
+1. 먼저 질문: "~테스트를 작성할까요?"
+2. 구현 전에 테스트를 먼저 작성
+3. 구현 전에 테스트 실패를 확인
+4. 테스트를 통과시키는 최소한의 구현만 수행
+5. 구현 중에는 테스트를 절대 수정하지 않음
+
+### 테스트 목표
+
+- 커버리지 목표: 80% 이상
+
 ## Environment Setup
 
 1. Copy environment template: `cp .env.example .env`
@@ -45,7 +80,90 @@ Server runs at: http://localhost:8000
    - `DATABASE_URL`: PostgreSQL connection string
    - `SECRET_KEY`: Secret key for JWT/security
 
+## Implementation Roadmap
+
+**전체 설계 문서**: `docs/architecture.md` 참조
+
+### Phase 1: MVP (4주)
+- **Week 1**: 기반 구조 및 인증 (User 모델, JWT, 회원 가입/로그인 API)
+- **Week 2**: 노트 CRUD 및 폴더 기본 (Note/Folder 모델, CRUD API, 태그, 버전 관리)
+- **Week 3**: 폴더 계층 및 검색 (폴더 이동, 트리 조회, PostgreSQL FTS)
+- **Week 4**: 휴지통 및 공유 링크 (Soft Delete, 복원, 토큰 기반 공유)
+
+**Deliverables**: 인증, 노트/폴더 관리, 검색, 공유 링크 (30+ API, 커버리지 80%)
+
+### Phase 2: 고급 기능 (3주)
+- **Week 5**: 파일 첨부 (MinIO 연동, Presigned URL)
+- **Week 6**: WebSocket 및 Celery (실시간 동기화, 배경 작업, 휴지통 자동 정리)
+- **Week 7**: 태그 관리 및 고급 검색 (자동완성, 태그 변경, 검색 필터)
+
+**Deliverables**: 파일 첨부, 실시간 동기화, 배경 작업, 고급 검색
+
+### Phase 3: 최적화 및 확장 (2주)
+- **Week 8**: 성능 최적화 (쿼리 최적화, Redis 캐싱, Cursor 페이지네이션, 부하 테스트)
+- **Week 9**: Semantic Search (pgvector, Embedding, 하이브리드 검색, 문서화)
+
+**Deliverables**: 성능 최적화, Semantic Search, 프로덕션 배포 준비
+
 ## Architecture
+
+### Database Schema
+
+**주요 테이블**:
+- `users`: 사용자 계정 (UUID, email, password_hash, JWT 인증)
+- `notes`: 마크다운 노트 (title, content_markdown, tags[], version, search_vector)
+- `folders`: 폴더 계층 (parent_id, depth, 최대 10레벨)
+- `share_links`: 공유 링크 (token, resource_type, expires_at)
+- `files`: 파일 메타데이터 (object_key, MinIO/S3 경로)
+
+**주요 인덱스**:
+- FTS: `notes.search_vector` (GIN 인덱스)
+- Tags: `notes.tags` (GIN 인덱스)
+- Hierarchy: `folders.parent_id`, `folders.owner_id`
+
+**상세 DDL 및 제약조건**: `docs/architecture.md` 참조
+
+### API Endpoints (40+)
+
+| 그룹 | 경로 | 주요 엔드포인트 |
+|------|------|----------------|
+| 인증 | `/api/v1/auth` | register, login, refresh, me |
+| 노트 | `/api/v1/notes` | CRUD, trash, restore, permanent delete |
+| 폴더 | `/api/v1/folders` | CRUD, tree, move, restore |
+| 공유 | `/api/v1/share-links` | create, list, revoke, access |
+| 파일 | `/api/v1/files` | upload, download URL, delete |
+| 검색 | `/api/v1/search` | fulltext, semantic, autocomplete |
+| 태그 | `/api/v1/tags` | list, rename |
+| 실시간 | `/api/v1/ws` | WebSocket 동기화 |
+
+**전체 API 명세**: `docs/architecture.md` 참조
+
+### Domain Models
+
+프로젝트의 핵심 도메인 모델:
+
+#### 📄 Note (노트)
+- 필드: noteId, ownerId, folderId, title, contentMarkdown, tags[], status (ACTIVE|TRASHED), visibility (PRIVATE|LINK|PUBLIC), createdAt, updatedAt, version, cursor
+- 기본값: title 공백 허용, contentMarkdown="", tags=[], status=ACTIVE, visibility=PRIVATE
+- 자동 저장: debounce 1.5s, throttle 5s
+- 검색: Title LIKE/FTS, Content FTS, Tag 필터링, Semantic Search 옵션
+- 삭제: Soft Delete → Trash → Hard Delete
+- PDF Export 지원
+
+#### 📁 Folder (폴더)
+- 필드: folderId, ownerId, parentId, name, status, sortOrder, depth
+- 기능: 중복 허용, 깊이 제한, Drag & Drop 이동, 전체 트리 이동 반영
+- 삭제: 하위 노트/폴더 연쇄 TRASH
+
+#### 🔗 Share Link (공유 링크)
+- NOTE + FOLDER 공유
+- Token 기반 public link
+- visibility=LINK일 때 접근 허용
+- expiresAt, revokedAt 지원
+
+#### 🗂️ File (파일 저장)
+- 원본 Binary는 S3 or Image CDN 저장
+- DB에는 Key 경로만 저장
 
 ### Database Layer
 
@@ -80,12 +198,17 @@ app/
 
 ### Tech Stack
 
-- FastAPI (web framework)
-- SQLAlchemy 2.0 + asyncpg (async ORM + PostgreSQL driver)
-- Pydantic Settings (configuration)
-- Passlib (password hashing)
-- uvicorn (ASGI server)
-- Python 3.13+
+- **Backend**: FastAPI (web framework)
+- **Database**: PostgreSQL with FTS/JSONB support
+- **ORM**: SQLAlchemy 2.0 + asyncpg (async driver)
+- **Storage**: MinIO Storage / ImageKit (for file storage)
+- **Task Queue**: Celery (background tasks)
+- **Configuration**: Pydantic Settings
+- **Security**: Passlib (password hashing)
+- **Server**: uvicorn (ASGI server)
+- **Real-time**: WebSocket sync
+- **Markdown**: Markdown engine for rendering
+- **Python**: 3.13+
 
 ## Development Guidelines
 
@@ -143,7 +266,7 @@ app/
 ### 설정/환경 변수 규칙
 
 1. **설정은 전부 .env + Settings 객체로 관리**
-   - 예: `app/config.py`에서 BaseSettings 기반 Settings 정의
+   - `app/config.py`에서 BaseSettings 기반 Settings 정의
    - 코드 내부에서는 `settings.DATABASE_URL`처럼만 접근, `os.getenv` 직접 사용 금지
 
 ### 네이밍 & 문서화 규칙
@@ -156,8 +279,104 @@ app/
    - 서비스/복잡한 함수에는 최소 한 줄 docstring
    - "왜 이런 방식으로 구현했는지"가 중요한 부분은 주석으로 남기기 (무엇보단 왜에 집중)
 
+### 응답 언어
+
+**모든 응답과 문서는 한글로 작성합니다.**
+
+## Core Features
+
+### Markdown Editor
+- 헤더 자동 입력
+- 스타일링 툴바
+- Real-time preview
+
+### Tag 시스템
+- Tag 생성/삭제
+- Tag 클릭 시 필터링
+- 대소문자 구분 없음
+
+### 🗑️ Trash 기능
+- Soft delete → Trash 화면에서 관리
+- restore 기능
+- hard 삭제 배치
+
+### 🔍 검색
+- FTS 기반
+- 상대 시간 표시 (예: 5m, 3h, 날짜 등)
+
+## Future Expansion
+
+- Calendar 연동
+- Semantic Search embedding 적용
+- 팀/ACL 기능 추가
+
+## Development Workflow
+
+### TDD 기반 개발 시작
+
+```bash
+# 1. Week 1부터 시작
+# Week 1 Task 1.1: User 모델 테스트 작성
+# 파일: tests/unit/models/test_user.py
+
+# 2. TDD 사이클
+# RED → GREEN → REFACTOR 순서 엄수
+uv run pytest tests/unit/models/test_user.py  # RED: 실패 확인
+# 구현: app/models/user.py
+uv run pytest tests/unit/models/test_user.py  # GREEN: 통과 확인
+# 리팩토링 후 재테스트
+
+# 3. 커버리지 확인
+uv run pytest --cov=app --cov-report=html --cov-report=term
+```
+
+### 데이터베이스 마이그레이션
+
+```bash
+# PostgreSQL 실행 (Docker)
+docker run -d --name postgres \
+  -e POSTGRES_USER=user \
+  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_DB=note_taking \
+  -p 5432:5432 postgres:16
+
+# Alembic 초기화 (이미 완료된 경우 생략)
+alembic init alembic
+
+# 마이그레이션 생성
+alembic revision --autogenerate -m "Add users table"
+
+# 마이그레이션 적용
+alembic upgrade head
+
+# 롤백
+alembic downgrade -1
+```
+
+### Phase 2+ 추가 서비스
+
+```bash
+# MinIO (파일 스토리지)
+docker run -d --name minio \
+  -p 9000:9000 -p 9001:9001 \
+  -e "MINIO_ROOT_USER=admin" \
+  -e "MINIO_ROOT_PASSWORD=admin123" \
+  minio/minio server /data --console-address ":9001"
+
+# Redis (Celery 브로커 & 캐싱)
+docker run -d --name redis -p 6379:6379 redis
+
+# Celery Worker
+uv run celery -A app.tasks.celery_app worker --loglevel=info
+
+# Celery Beat (스케줄 작업)
+uv run celery -A app.tasks.celery_app beat --loglevel=info
+```
+
 ## Notes
 
 - SQL query logging is enabled by default (`echo=True` in engine)
 - Database sessions use `expire_on_commit=False` for better async performance
 - All database operations should be async
+- **전체 아키텍처 및 구현 태스크**: `docs/architecture.md` 참조
+- **현재 진행 상황**: Phase 1 Week 1 시작 전 (TDD 준비 완료)
