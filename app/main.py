@@ -1,0 +1,26 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+
+from app.core.database import create_db_and_tables
+
+app = FastAPI(
+    title="Markdown Editor API",
+    description="Backend API for markdown editor app",
+    version="0.1.0",
+)
+
+# @asynccontextmanager
+# async def lifespan(app: FastAPI):
+#     await create_db_and_tables()
+#     yield
+
+
+@app.get("/")
+async def root():
+    return {"message": "Markdown Editor API"}
+
+
+@app.get("/health")
+async def health_check():
+
+    return {"status": "healthy"}
