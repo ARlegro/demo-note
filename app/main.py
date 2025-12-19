@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.v1.router import api_router
+from app.core.exception_handlers import register_exception_handlers
 from app.core.database import create_db_and_tables
 
 app = FastAPI(
@@ -10,6 +11,7 @@ app = FastAPI(
     version="0.1.0",
 )
 
+register_exception_handlers(app)
 # @asynccontextmanager
 # async def lifespan(app: FastAPI):
 #     await create_db_and_tables()

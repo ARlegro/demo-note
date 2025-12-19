@@ -1,10 +1,14 @@
 """User 모델 정의"""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
-from sqlalchemy import String, Boolean
+from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, MappedAsDataclass
 from app.models.base import Base
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class User(MappedAsDataclass, Base):
@@ -25,11 +29,12 @@ class User(MappedAsDataclass, Base):
     )
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
-        insert_default=datetime.now, nullable=False, init=False, default=None
+        DateTime(timezone=True), insert_default=_utcnow, nullable=False, init=False, default=None
     )
     updated_at: Mapped[datetime] = mapped_column(
-        insert_default=datetime.now,
-        onupdate=datetime.now,
+        DateTime(timezone=True),
+        insert_default=_utcnow,
+        onupdate=_utcnow,
         nullable=False,
         init=False,
         default=None,

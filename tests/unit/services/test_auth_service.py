@@ -9,19 +9,25 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.models.user import User
+from app.repositories.user_repository import UserRepository
 from app.services.auth_service import (
     AuthService,
     EmailAlreadyRegistered,
     InvalidCredentials,
 )
+from app.schemas.user import UserCreate
 
 
-class InMemoryUserRepository:
+class InMemoryUserRepository(UserRepository):
     def __init__(self) -> None:
         self._by_email: dict[str, User] = {}
+        self._by_id: dict[UUID, User] = {}
 
     async def get_by_email(self, email: str) -> User | None:
         return self._by_email.get(email)
+
+    async def get_by_id(self, user_id: UUID) -> User | None:
+        return self._by_id.get(user_id)
 
     async def create(self, user: User) -> User:
         if user.user_id is None:
@@ -32,6 +38,7 @@ class InMemoryUserRepository:
         user.updated_at = now
 
         self._by_email[user.email] = user
+        self._by_id[user.user_id] = user
         return user
 
 
@@ -42,9 +49,7 @@ class TestAuthService:
         service = AuthService(user_repository=repo)
 
         result = await service.register(
-            email="test@example.com",
-            password="my-password",
-            name="Tester",
+            UserCreate(email="test@example.com", password="my-password", name="Tester")
         )
 
         assert result.user.email == "test@example.com"
@@ -52,8 +57,10 @@ class TestAuthService:
         assert result.user.user_id is not None
         assert isinstance(result.user.user_id, UUID)
 
-        assert result.user.password_hash != "my-password"
-        assert service.verify_password("my-password", result.user.password_hash) is True
+        created_user = await repo.get_by_email("test@example.com")
+        assert created_user is not None
+        assert created_user.password_hash != "my-password"
+        assert service.verify_password("my-password", created_user.password_hash) is True
 
         assert isinstance(result.access_token, str)
         assert result.access_token.count(".") == 2
@@ -63,17 +70,17 @@ class TestAuthService:
         repo = InMemoryUserRepository()
         service = AuthService(user_repository=repo)
 
-        await service.register(email="test@example.com", password="pw")
+        await service.register(UserCreate(email="test@example.com", password="pw"))
 
         with pytest.raises(EmailAlreadyRegistered):
-            await service.register(email="test@example.com", password="pw2")
+            await service.register(UserCreate(email="test@example.com", password="pw2"))
 
     @pytest.mark.asyncio
     async def test_login_returns_token_for_valid_credentials(self) -> None:
         repo = InMemoryUserRepository()
         service = AuthService(user_repository=repo)
 
-        await service.register(email="test@example.com", password="pw")
+        await service.register(UserCreate(email="test@example.com", password="pw"))
 
         result = await service.login(email="test@example.com", password="pw")
         assert result.user.email == "test@example.com"
@@ -93,8 +100,7 @@ class TestAuthService:
         repo = InMemoryUserRepository()
         service = AuthService(user_repository=repo)
 
-        await service.register(email="test@example.com", password="pw")
+        await service.register(UserCreate(email="test@example.com", password="pw"))
 
         with pytest.raises(InvalidCredentials):
             await service.login(email="test@example.com", password="wrong")
-

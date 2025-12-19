@@ -39,6 +39,7 @@ uv run mypy app/
 ```
 
 Server runs at: http://localhost:8000
+
 - API docs (Swagger): http://localhost:8000/docs
 - API docs (ReDoc): http://localhost:8000/redoc
 
@@ -49,11 +50,13 @@ Server runs at: http://localhost:8000
 ### TDD 필수 규칙 (위반 금지)
 
 ❌ **금지사항:**
+
 - 테스트 없이 구현 코드를 먼저 작성하면 안 됩니다
 - 테스트 실패를 확인하지 않고 구현하면 안 됩니다
 - 구현 중에 테스트를 수정하면 안 됩니다
 
 ✅ **필수 순서:**
+
 1. 🟥 RED: 테스트를 먼저 작성 (구현은 없음)
 2. 🟥 RED: 테스트를 실행하여 실패 확인
 3. 🟢 GREEN: 테스트를 통과시키는 최소한의 구현
@@ -73,6 +76,15 @@ Server runs at: http://localhost:8000
 
 - 커버리지 목표: 80% 이상
 
+### 테스트 범위(중요)
+
+현재는 SQLAlchemy `MappedAsDataclass` 기반 모델의 단순 필드/기본값 테스트는 유지보수 대비 효용이 낮다고 판단하여,
+`tests/unit/models/` 경로의 테스트는 기본 테스트 실행에서 제외합니다.
+
+- 기본 실행: `uv run pytest` 는 `tests/unit/models/` 를 무시합니다.
+- 대신 서비스/리포지토리/통합(API) 테스트로 비즈니스 규칙과 계약을 검증합니다.
+- DB 검증이 필요한 Repository 테스트는 `tests/integration/repositories/`에 추가하고, PostgreSQL이 없으면 자동으로 skip 됩니다.
+
 ## Environment Setup
 
 1. Copy environment template: `cp .env.example .env`
@@ -85,6 +97,7 @@ Server runs at: http://localhost:8000
 **전체 설계 문서**: `docs/architecture.md` 참조
 
 ### Phase 1: MVP (4주)
+
 - **Week 1**: 기반 구조 및 인증 (User 모델, JWT, 회원 가입/로그인 API)
 - **Week 2**: 노트 CRUD 및 폴더 기본 (Note/Folder 모델, CRUD API, 태그, 버전 관리)
 - **Week 3**: 폴더 계층 및 검색 (폴더 이동, 트리 조회, PostgreSQL FTS)
@@ -93,6 +106,7 @@ Server runs at: http://localhost:8000
 **Deliverables**: 인증, 노트/폴더 관리, 검색, 공유 링크 (30+ API, 커버리지 80%)
 
 ### Phase 2: 고급 기능 (3주)
+
 - **Week 5**: 파일 첨부 (MinIO 연동, Presigned URL)
 - **Week 6**: WebSocket 및 Celery (실시간 동기화, 배경 작업, 휴지통 자동 정리)
 - **Week 7**: 태그 관리 및 고급 검색 (자동완성, 태그 변경, 검색 필터)
@@ -100,6 +114,7 @@ Server runs at: http://localhost:8000
 **Deliverables**: 파일 첨부, 실시간 동기화, 배경 작업, 고급 검색
 
 ### Phase 3: 최적화 및 확장 (2주)
+
 - **Week 8**: 성능 최적화 (쿼리 최적화, Redis 캐싱, Cursor 페이지네이션, 부하 테스트)
 - **Week 9**: Semantic Search (pgvector, Embedding, 하이브리드 검색, 문서화)
 
@@ -110,6 +125,7 @@ Server runs at: http://localhost:8000
 ### Database Schema
 
 **주요 테이블**:
+
 - `users`: 사용자 계정 (UUID, email, password_hash, JWT 인증)
 - `notes`: 마크다운 노트 (title, content_markdown, tags[], version, search_vector)
 - `folders`: 폴더 계층 (parent_id, depth, 최대 10레벨)
@@ -117,6 +133,7 @@ Server runs at: http://localhost:8000
 - `files`: 파일 메타데이터 (object_key, MinIO/S3 경로)
 
 **주요 인덱스**:
+
 - FTS: `notes.search_vector` (GIN 인덱스)
 - Tags: `notes.tags` (GIN 인덱스)
 - Hierarchy: `folders.parent_id`, `folders.owner_id`
@@ -125,16 +142,16 @@ Server runs at: http://localhost:8000
 
 ### API Endpoints (40+)
 
-| 그룹 | 경로 | 주요 엔드포인트 |
-|------|------|----------------|
-| 인증 | `/api/v1/auth` | register, login, refresh, me |
-| 노트 | `/api/v1/notes` | CRUD, trash, restore, permanent delete |
-| 폴더 | `/api/v1/folders` | CRUD, tree, move, restore |
-| 공유 | `/api/v1/share-links` | create, list, revoke, access |
-| 파일 | `/api/v1/files` | upload, download URL, delete |
-| 검색 | `/api/v1/search` | fulltext, semantic, autocomplete |
-| 태그 | `/api/v1/tags` | list, rename |
-| 실시간 | `/api/v1/ws` | WebSocket 동기화 |
+| 그룹   | 경로                  | 주요 엔드포인트                        |
+| ------ | --------------------- | -------------------------------------- |
+| 인증   | `/api/v1/auth`        | register, login, refresh, me           |
+| 노트   | `/api/v1/notes`       | CRUD, trash, restore, permanent delete |
+| 폴더   | `/api/v1/folders`     | CRUD, tree, move, restore              |
+| 공유   | `/api/v1/share-links` | create, list, revoke, access           |
+| 파일   | `/api/v1/files`       | upload, download URL, delete           |
+| 검색   | `/api/v1/search`      | fulltext, semantic, autocomplete       |
+| 태그   | `/api/v1/tags`        | list, rename                           |
+| 실시간 | `/api/v1/ws`          | WebSocket 동기화                       |
 
 **전체 API 명세**: `docs/architecture.md` 참조
 
@@ -143,6 +160,7 @@ Server runs at: http://localhost:8000
 프로젝트의 핵심 도메인 모델:
 
 #### 📄 Note (노트)
+
 - 필드: noteId, ownerId, folderId, title, contentMarkdown, tags[], status (ACTIVE|TRASHED), visibility (PRIVATE|LINK|PUBLIC), createdAt, updatedAt, version, cursor
 - 기본값: title 공백 허용, contentMarkdown="", tags=[], status=ACTIVE, visibility=PRIVATE
 - 자동 저장: debounce 1.5s, throttle 5s
@@ -151,17 +169,20 @@ Server runs at: http://localhost:8000
 - PDF Export 지원
 
 #### 📁 Folder (폴더)
+
 - 필드: folderId, ownerId, parentId, name, status, sortOrder, depth
 - 기능: 중복 허용, 깊이 제한, Drag & Drop 이동, 전체 트리 이동 반영
 - 삭제: 하위 노트/폴더 연쇄 TRASH
 
 #### 🔗 Share Link (공유 링크)
+
 - NOTE + FOLDER 공유
 - Token 기반 public link
 - visibility=LINK일 때 접근 허용
 - expiresAt, revokedAt 지원
 
 #### 🗂️ File (파일 저장)
+
 - 원본 Binary는 S3 or Image CDN 저장
 - DB에는 Key 경로만 저장
 
@@ -222,28 +243,49 @@ app/
 ### 폴더/레이어 규칙
 
 1. **라우터에서 비즈니스 로직 직접 구현 금지**
+
    - API 라우터는 요청/응답 처리만 담당
    - 비즈니스 로직은 서비스 레이어로 위임
 
 2. **서비스는 비즈니스 개념 기준으로 분리**
+
    - 예: `NoteService`, `FolderService`, `UserService` 등
    - 한 서비스가 너무 커지면 서브 서비스로 분할
 
 3. **Repository는 오로지 DB 접근만**
+
    - SQL/ORM 관련 코드만 존재
    - 비즈니스 규칙/검증은 서비스에서 처리
+
+4. **서비스 레이어 DTO 규칙(중요)**
+   - 서비스 메서드에서 **인자가 3개 이상** 필요하면, 반드시 **DTO/Schema 객체로 묶어서** 전달합니다.
+   - 예: `create_note(owner_id, dto)`, `update_note(owner_id, note_id, dto)`
+   - 목적: 시그니처 단순화, 확장 용이성, 테스트/호출부 일관성 유지
+
+5. **서비스 반환 타입 규칙(중요)**
+   - 서비스 레이어는 **ORM 엔티티를 그대로 반환하거나 clone해서 반환하지 않습니다.**
+   - 서비스 레이어는 라우터와의 계약을 명확히 하기 위해 **Pydantic Schema(DTO)를 반환**합니다.
+   - 라우터는 서비스가 반환한 Schema를 그대로 반환하고, `response_model`로 직렬화를 맡깁니다.
+
+6. **예외 처리 규칙(중요)**
+   - 라우터에서 `try/except`로 도메인 예외를 HTTP로 변환하지 않습니다.
+   - 서비스는 도메인 예외를 raise 하고, FastAPI 전역 예외 핸들러에서 일괄적으로 HTTP 응답으로 매핑합니다.
+   - 전역 핸들러 등록 위치: `app/main.py`에서 `app/core/exception_handlers.py::register_exception_handlers(app)` 호출
 
 ### FastAPI 엔드포인트 작성 규칙
 
 1. **response_model 필수**
+
    - `@router.get("/notes", response_model=List[NoteResponse])`
    - DB 모델이나 내부 도메인 객체를 그대로 return하지 말고, 응답용 스키마를 별도 정의
 
 2. **요청/응답 스키마 분리**
+
    - `NoteCreate`, `NoteUpdate`, `NoteResponse` 처럼 쓰임새에 따라 나눔
    - 클라이언트에 노출되면 안 되는 필드는 절대 Response 스키마에 넣지 않기
 
 3. **의존성 주입(Depends) 활용**
+
    - DB 세션, 현재 유저, 공통 검증 로직은 Depends로 주입
    - 예: `def get_current_user(...)`, `def get_db_session(...)`
 
@@ -253,10 +295,12 @@ app/
 ### Pydantic / 데이터 모델링 규칙
 
 1. **Pydantic BaseModel 상속**
+
    - 모든 요청/응답 DTO는 BaseModel 기반
    - `model_config`에서 `from_attributes = True` 등 공통 설정 사용
 
 2. **도메인 객체 vs 스키마 분리**
+
    - ORM 모델(`models/`)과 API 스키마(`schemas/`)를 절대 섞지 않기
 
 3. **검증 로직 위치**
@@ -272,12 +316,44 @@ app/
 ### 네이밍 & 문서화 규칙
 
 1. **함수 이름은 "무엇을 하는지"가 드러나게**
+
    - `do_task` 같은 애매한 이름 금지
    - 예: `create_note`, `rename_folder`, `get_recent_notes`
 
 2. **Docstring 규칙**
    - 서비스/복잡한 함수에는 최소 한 줄 docstring
    - "왜 이런 방식으로 구현했는지"가 중요한 부분은 주석으로 남기기 (무엇보단 왜에 집중)
+
+### 서비스 코드 구조 규칙 (간단 핵심)
+
+원칙
+
+- 서비스 메서드 내부에서 if 문을 반복하지 말고,
+- 검증/업데이트 로직을 무조건 private 함수로 분리한다.
+
+필수 패턴
+
+- 조회 + 권한/상태 확인
+- `async def _get_note_for_owner(...)`
+
+단일 필드 업데이트 묶기
+
+- def \_apply_updates(...)
+
+목표 형태
+
+- 서비스 공개 메서드는 아래처럼 간단해야 함:
+
+```python
+note = await self._get_note_for_owner(...)
+self._apply_updates(note, payload)
+return await repo.update(note)
+```
+
+금지
+
+- 서비스 메서드 내부에 if/else 여러 줄 쓰는 구조 금지
+- 동일 검증 로직을 반복 작성 금지
 
 ### 응답 언어
 
@@ -286,21 +362,25 @@ app/
 ## Core Features
 
 ### Markdown Editor
+
 - 헤더 자동 입력
 - 스타일링 툴바
 - Real-time preview
 
 ### Tag 시스템
+
 - Tag 생성/삭제
 - Tag 클릭 시 필터링
 - 대소문자 구분 없음
 
 ### 🗑️ Trash 기능
+
 - Soft delete → Trash 화면에서 관리
 - restore 기능
 - hard 삭제 배치
 
 ### 🔍 검색
+
 - FTS 기반
 - 상대 시간 표시 (예: 5m, 3h, 날짜 등)
 

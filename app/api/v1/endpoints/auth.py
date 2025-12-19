@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import get_auth_service
+from app.core.dependencies import get_auth_service, get_current_user
 from app.schemas.user import AuthResponse, UserCreate, UserLogin, UserResponse
-from app.services.auth_service import AuthService, EmailAlreadyRegistered, InvalidCredentials
+from app.models.user import User
+from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -16,23 +17,7 @@ async def register(
     payload: UserCreate,
     auth_service: AuthService = Depends(get_auth_service),
 ) -> AuthResponse:
-    try:
-        result = await auth_service.register(
-            email=str(payload.email),
-            password=payload.password,
-            name=payload.name,
-        )
-    except EmailAlreadyRegistered as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="이미 가입된 이메일입니다.",
-        ) from e
-
-    return AuthResponse(
-        access_token=result.access_token,
-        token_type=result.token_type,
-        user=UserResponse.model_validate(result.user),
-    )
+    return await auth_service.register(payload)
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -40,17 +25,9 @@ async def login(
     payload: UserLogin,
     auth_service: AuthService = Depends(get_auth_service),
 ) -> AuthResponse:
-    try:
-        result = await auth_service.login(email=str(payload.email), password=payload.password)
-    except InvalidCredentials as e:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="이메일 또는 비밀번호가 올바르지 않습니다.",
-        ) from e
+    return await auth_service.login(email=str(payload.email), password=payload.password)
 
-    return AuthResponse(
-        access_token=result.access_token,
-        token_type=result.token_type,
-        user=UserResponse.model_validate(result.user),
-    )
 
+@router.get("/me", response_model=UserResponse)
+async def me(current_user: User = Depends(get_current_user)) -> UserResponse:
+    return UserResponse.model_validate(current_user)

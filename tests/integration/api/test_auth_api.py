@@ -16,9 +16,13 @@ from app.models.user import User
 class InMemoryUserRepository:
     def __init__(self) -> None:
         self._by_email: dict[str, User] = {}
+        self._by_id: dict[UUID, User] = {}
 
     async def get_by_email(self, email: str) -> User | None:
         return self._by_email.get(email)
+
+    async def get_by_id(self, user_id: UUID) -> User | None:
+        return self._by_id.get(user_id)
 
     async def create(self, user: User) -> User:
         if user.user_id is None:
@@ -29,6 +33,7 @@ class InMemoryUserRepository:
         user.updated_at = now
 
         self._by_email[user.email] = user
+        self._by_id[user.user_id] = user
         return user
 
 
@@ -82,6 +87,42 @@ async def test_login_invalid_credentials_returns_401() -> None:
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         res = await client.post("/api/v1/auth/login", json={"email": "missing@example.com", "password": "pw"})
+        assert res.status_code == 401
+
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_me_returns_current_user() -> None:
+    repo = InMemoryUserRepository()
+    app.dependency_overrides[get_user_repository] = lambda: repo
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        register_res = await client.post(
+            "/api/v1/auth/register",
+            json={"email": "me@example.com", "password": "pw", "name": "Me"},
+        )
+        token = register_res.json()["access_token"]
+
+        me_res = await client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert me_res.status_code == 200
+        body = me_res.json()
+        assert body["email"] == "me@example.com"
+        UUID(body["user_id"])
+
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_me_requires_authentication() -> None:
+    repo = InMemoryUserRepository()
+    app.dependency_overrides[get_user_repository] = lambda: repo
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        res = await client.get("/api/v1/auth/me")
         assert res.status_code == 401
 
     app.dependency_overrides.clear()
